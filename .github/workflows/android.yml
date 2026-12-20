@@ -25,9 +25,15 @@ jobs:
         run: gradle --no-daemon :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Prepare emulator
         run: |
-          sudo chmod 666 /dev/kvm
-          sdkmanager "system-images;android-34;default;x86_64" "emulator"
-          echo no | avdmanager create avd -n semester -k "system-images;android-34;default;x86_64" --device pixel_5
+          sudo chown "$(id -u)" /dev/kvm
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip -o "$RUNNER_TEMP/tools.zip"
+          unzip -q "$RUNNER_TEMP/tools.zip" -d "$RUNNER_TEMP/cli"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          cp -r "$RUNNER_TEMP/cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/portfolio-cli"
+          CLI="$ANDROID_HOME/cmdline-tools/portfolio-cli/bin"
+          "$CLI/sdkmanager" --sdk_root="$ANDROID_HOME" "system-images;android-34;default;x86_64" "emulator" "platform-tools"
+          echo no | "$CLI/avdmanager" create avd -n semester -k "system-images;android-34;default;x86_64" --device pixel_5
       - name: Run instrumented tests
         run: |
           "$ANDROID_HOME/emulator/emulator" -avd semester -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
