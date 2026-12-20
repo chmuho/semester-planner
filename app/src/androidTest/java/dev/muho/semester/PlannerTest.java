@@ -50,6 +50,7 @@ public class PlannerTest {
         ins.sendKeyDownUpSync(android.view.KeyEvent.KEYCODE_BACK);ins.waitForIdleSync();
         ins.runOnMainSync(()->{a.term=2;a.render();});capture("second");
         ins.runOnMainSync(()->{a.day="2026-12-09";a.navigation.getChildAt(1).performClick();});capture("planner");
+        ins.runOnMainSync(()->a.navigation.getChildAt(2).performClick());capture("jobs");
         db.save(key,1,"데이터베이스","",true,3,4);
         assertEquals(3.75,db.average(1,true),.0001);
         db.remove(false,key);assertEquals(3.5,db.average(1,true),.0001);

@@ -33,11 +33,24 @@ jobs:
           cp -r "$RUNNER_TEMP/cli/cmdline-tools" "$ANDROID_HOME/cmdline-tools/portfolio-cli"
           CLI="$ANDROID_HOME/cmdline-tools/portfolio-cli/bin"
           "$CLI/sdkmanager" --sdk_root="$ANDROID_HOME" "system-images;android-34;default;x86_64" "emulator" "platform-tools"
-          echo no | "$CLI/avdmanager" create avd -n semester -k "system-images;android-34;default;x86_64" --device pixel_5
+          export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          echo "ANDROID_AVD_HOME=$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          dir="$ANDROID_AVD_HOME/semester.avd"
+          echo no | "$CLI/avdmanager" create avd -n semester -k "system-images;android-34;default;x86_64" --device pixel_5 --path "$dir"
+          test -s "$dir/config.ini"
+          printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-34\n' "$dir" > "$ANDROID_AVD_HOME/semester.ini"
       - name: Run instrumented tests
         run: |
-          "$ANDROID_HOME/emulator/emulator" -avd semester -no-window -no-snapshot -noaudio -no-boot-anim -gpu swiftshader_indirect > "$RUNNER_TEMP/emu.log" 2>&1 &
-          timeout 300 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 3; done' || { tail -60 "$RUNNER_TEMP/emu.log"; exit 1; }
+          "$ANDROID_HOME/emulator/emulator" -list-avds
+          "$ANDROID_HOME/emulator/emulator" -avd semester -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader -no-metrics > "$RUNNER_TEMP/emu.log" 2>&1 &
+          pid=$!
+          for attempt in {1..90}; do
+            kill -0 "$pid" || { tail -60 "$RUNNER_TEMP/emu.log"; exit 1; }
+            if adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; then break; fi
+            sleep 2
+          done
+          adb shell getprop sys.boot_completed | grep -q 1 || { tail -60 "$RUNNER_TEMP/emu.log"; exit 1; }
           adb shell input keyevent 82
           adb shell wm size 1080x2240
           adb shell wm density 420
@@ -55,7 +68,7 @@ jobs:
           mkdir -p screens
           adb pull /sdcard/Android/data/dev.muho.semester/files/. screens/ || true
           adb emu kill || true
-          for name in term edit second planner; do test -s "screens/$name.png"; done
+          for name in term edit second planner jobs; do test -s "screens/$name.png"; done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
